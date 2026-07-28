@@ -1,4 +1,12 @@
-<div class="max-w-4xl mx-auto">
+<div class="max-w-4xl mx-auto"
+     x-data
+     x-on:form-validation-failed.window="
+        $nextTick(() => {
+            const banner = document.getElementById('form-errors');
+            if (banner) banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })
+     "
+>
     <div class="bg-white border border-[#e3e3e0] rounded-xl shadow-sm p-6 md:p-8">
         <div class="mb-6">
             <img src="{{ asset('images/sitandgo-logo.png') }}" alt="Sit&Go Logo" class="h-10 w-auto">
@@ -15,12 +23,23 @@
         @else
             <p class="mt-2 text-sm text-gray-600">Prašome užpildyti formą ir pateikti duomenis, reikalingus pakaitinio automobilio nuomos sutarčiai parengti.</p>
 
+            @if (count($formErrors) > 0)
+                <div id="form-errors" class="mt-4 p-4 bg-red-50 text-red-800 rounded-lg border border-red-200" role="alert">
+                    <p class="font-semibold mb-2">Formoje yra klaidų — pataisykite ir bandykite dar kartą:</p>
+                    <ul class="list-disc list-inside space-y-1 text-sm">
+                        @foreach ($formErrors as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <form wire:submit.prevent="create" class="mt-6">
                 {{ $this->form }}
 
                 <button
                     type="submit"
-                    class="mt-6 inline-flex items-center justify-center px-5 py-2 rounded-md bg-[rgb(31,52,70)] text-white font-semibold hover:bg-[rgb(41,62,80)] transition-colors"
+                    class="mt-6 inline-flex items-center justify-center px-5 py-2 rounded-md bg-[rgb(31,52,70)] text-white font-semibold hover:bg-[rgb(41,62,80)] transition-colors disabled:opacity-60"
                     wire:loading.attr="disabled"
                     wire:target="create"
                 >

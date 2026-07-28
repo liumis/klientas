@@ -6,18 +6,21 @@ use App\Mail\FormFilledNotificationMail;
 use App\Models\Claim;
 use App\Models\User;
 use App\Rules\ValidBankCardNumber;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
+use App\Services\MicrosoftGraphMailService;
 use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Grid;
+use Filament\Forms\Components\Section;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
-use App\Services\MicrosoftGraphMailService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Throwable;
 
 class SubmitClaim extends Component implements HasForms
 {
@@ -26,6 +29,9 @@ class SubmitClaim extends Component implements HasForms
     public ?array $data = [];
 
     public bool $submitted = false;
+
+    /** @var list<string> */
+    public array $formErrors = [];
 
     public function mount(): void
     {
@@ -120,7 +126,6 @@ class SubmitClaim extends Component implements HasForms
 
                                 DatePicker::make('rental_end')
                                     ->label('Nuomos pabaiga')
-//                                    ->required()
                                     ->after('rental_start')
                                     ->validationMessages([
                                         'after' => 'Pabaigos data turi būti vėlesnė už pradžios datą.',
@@ -154,25 +159,45 @@ class SubmitClaim extends Component implements HasForms
 
     public function create(): void
     {
+        $this->formErrors = [];
 
-        $data = $this->form->getState();
+        try {
+            $data = $this->form->getState();
+        } catch (ValidationException $exception) {
+            $this->formErrors = collect($exception->errors())->flatten()->unique()->values()->all();
+            $this->dispatch('form-validation-failed');
 
-        $claim = Claim::create($data);
+            throw $exception;
+        }
 
-        $this->submitted = true;
+        try {
+            $claim = Claim::create($data);
+            $this->submitted = true;
 
-        $notificationRecipients = User::query()
-            ->where('send_notifications', true)
-            ->pluck('email')
-            ->filter()
-            ->values()
-            ->all();
+            $notificationRecipients = User::query()
+                ->where('send_notifications', true)
+                ->pluck('email')
+                ->filter()
+                ->values()
+                ->all();
 
-        if ($notificationRecipients !== []) {
-            app(MicrosoftGraphMailService::class)->send(
-                new FormFilledNotificationMail($claim),
-                $notificationRecipients,
-            );
+            if ($notificationRecipients !== []) {
+                try {
+                    app(MicrosoftGraphMailService::class)->send(
+                        new FormFilledNotificationMail($claim),
+                        $notificationRecipients,
+                    );
+                } catch (Throwable $e) {
+                    Log::error('Claim saved but notification email failed', [
+                        'claim_id' => $claim->id,
+                        'message' => $e->getMessage(),
+                    ]);
+                }
+            }
+        } catch (Throwable $e) {
+            Log::error('Claim submit failed', ['message' => $e->getMessage()]);
+            $this->formErrors = ['Nepavyko išsaugoti duomenų. Bandykite dar kartą arba susisiekite su mumis.'];
+            $this->dispatch('form-validation-failed');
         }
     }
 
