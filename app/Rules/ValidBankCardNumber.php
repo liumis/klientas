@@ -9,10 +9,11 @@ class ValidBankCardNumber implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        // Accept "1234123412341234" or "1234 1234 1234 1234" (spaces/dashes ignored).
         $number = preg_replace('/\D/', '', (string) $value);
 
-        if (! preg_match('/^\d{13,19}$/', $number)) {
-            $fail('Banko kortelės numeris turi būti 13–19 skaitmenų.');
+        if ($number === '' || ! preg_match('/^\d{13,19}$/', $number)) {
+            $fail('Banko kortelės numeris turi būti 13–19 skaitmenų (pvz. 1234 1234 1234 1234).');
 
             return;
         }

@@ -97,8 +97,13 @@ class SubmitClaim extends Component implements HasForms
 
                         TextInput::make('bank_card_number')
                             ->label('Banko kortelės numeris')
+                            ->placeholder('xxxx xxxx xxxx xxxx')
                             ->required()
                             ->rules([new ValidBankCardNumber()])
+                            ->extraInputAttributes([
+                                'inputmode' => 'numeric',
+                                'autocomplete' => 'cc-number',
+                            ])
                             ->dehydrateStateUsing(fn (?string $state): ?string => filled($state)
                                 ? preg_replace('/\D/', '', $state)
                                 : null),
