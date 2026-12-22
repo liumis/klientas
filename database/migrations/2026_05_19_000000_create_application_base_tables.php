@@ -47,12 +47,6 @@ return new class extends Migration
                 $table->string('first_name');
                 $table->string('last_name');
                 $table->string('repair_vehicle_plates')->default('');
-                $table->string('claim_number')->default('');
-                $table->string('rental_vehicle_make')->default('');
-                $table->string('rental_vehicle_model')->default('');
-                $table->string('rental_vehicle_plates')->default('');
-                $table->unsignedInteger('odometer_start')->nullable();
-                $table->unsignedTinyInteger('fuel_level_start')->nullable();
                 $table->string('personal_code');
                 $table->date('birth_date');
                 $table->string('license_number');

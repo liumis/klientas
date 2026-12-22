@@ -54,7 +54,7 @@ class SharePointDiagnostics
             );
         }
 
-        $sheetName = $settings->get('sheet_name') ?? 'Klientas registracija (default)';
+        $sheetName = $settings->get('sheet_name') ?? 'Automatizacija Klientas (default)';
         $this->add('Setting: sheet_name', true, (string) $sheetName);
 
         if ($settings->filter(fn ($v, $k) => in_array($k, $required, true) && ! filled($v))->isNotEmpty()) {

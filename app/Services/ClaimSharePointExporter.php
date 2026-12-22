@@ -14,13 +14,12 @@ class ClaimSharePointExporter
     public static function exportWithNotification(Claim $claim): bool
     {
         try {
-            $controller = new SharePointController;
-            $success = $controller->run($claim->id);
+            $success = (new SharePointController)->run($claim->id);
 
             if ($success) {
                 Notification::make()
                     ->title('Įrašyta į Excel')
-                    ->body('Užklausos duomenys pridėti į „'.$controller->currentSheetName().'“.')
+                    ->body('Užklausos duomenys pridėti į „Automatizacija Klientas“.')
                     ->success()
                     ->send();
             } else {

@@ -5,15 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Claim;
 use App\Models\Setting;
 use App\Support\SharePointFileUrl;
+use DateTime;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class SharePointController extends Controller
 {
-    public const DEFAULT_EXCEL_SHEET_NAME = 'Klientas registracija';
+    private const DEFAULT_EXCEL_SHEET_NAME = 'Automatizacija Klientas';
 
-    private const EXCEL_COLUMN_COUNT = 22;
+    private const EXCEL_COLUMN_COUNT = 15;
 
     private Client $client;
 
@@ -214,228 +215,34 @@ class SharePointController extends Controller
     }
 
     /**
-     * @return list<string>
-     */
-    public function excelHeaders(): array
-    {
-        return [
-            'Pateikta',
-            'Vardas',
-            'Pavardė',
-            'Remontuojamo automobilio valstybiniai numeriai',
-            'Žalos numeris',
-            'Nuomojamo automobilio markė',
-            'Nuomojamo automobilio modelis',
-            'Nuomojamo automobilio valstybinis numeris',
-            'Odometro rodmenys/kilometražas nuomos pradžioje',
-            'Degalų lygis bake nuomos pradžioje',
-            'Asmens kodas',
-            'Gimimo data',
-            'Vairuotojo pažymėjimo Nr.',
-            'Pažymėjimo galiojimas',
-            'ID arba paso numeris',
-            'ID arba paso galiojimas (iki)',
-            'Gyvenamosios vietos adresas',
-            'Telefonas',
-            'El. paštas',
-            'Nuomos pradžia',
-            'Nuomos pabaiga',
-            'Statusas',
-        ];
-    }
-
-    /**
      * @return array<int, string|int>
      */
     public function buildClaimRow(Claim $claim): array
     {
-        $fuel = $claim->fuel_level_start;
+        $days = '';
+        if ($claim->rental_start && $claim->rental_end) {
+            $date1 = new DateTime($claim->rental_start->format('Y-m-d'));
+            $date2 = new DateTime($claim->rental_end->format('Y-m-d'));
+            $days = $date1->diff($date2)->days + 1;
+        }
 
         return [
-            $claim->created_at?->format('Y-m-d H:i') ?? '',
-            (string) $claim->first_name,
-            (string) $claim->last_name,
-            (string) $claim->repair_vehicle_plates,
-            (string) $claim->claim_number,
-            (string) $claim->rental_vehicle_make,
-            (string) $claim->rental_vehicle_model,
-            (string) $claim->rental_vehicle_plates,
-            $claim->odometer_start ?? '',
-            $fuel === null ? '' : $fuel.'/8',
-            (string) $claim->personal_code,
-            $claim->birth_date?->format('Y-m-d') ?? '',
-            (string) $claim->license_number,
-            $claim->license_expires_at?->format('Y-m-d') ?? '',
-            (string) $claim->id_or_passport_number,
-            $claim->id_or_passport_expires_at?->format('Y-m-d') ?? '',
-            (string) $claim->address,
-            (string) $claim->phone,
-            (string) $claim->email,
-            $claim->rental_start?->format('Y-m-d') ?? '',
-            $claim->rental_end?->format('Y-m-d') ?? '',
-            $claim->status?->getLabel() ?? '',
+            $claim->created_at?->format('Y-m-d') ?? '',           // A: Rezervacijos data
+            $claim->repair_vehicle_plates,                        // B: Valst. nr.
+            trim($claim->first_name.' '.$claim->last_name),       // C: Klientas
+            $claim->phone,                                        // D: Kontaktinis telefono numeris
+            $claim->email,                                        // E: El. Pašto adresas
+            $claim->rental_start?->format('Y-m-d') ?? '',         // F: Nuo
+            $claim->rental_end?->format('Y-m-d') ?? '',           // G: Iki
+            $days,                                                // H: Dienų skaičius
+            '',                                                   // I: Ar paimti dokumentai iš AutoPC
+            '',                                                   // J: Sąskaita
+            '',                                                   // K: Suma
+            '',                                                   // L: Išsiųsta draudimui
+            '',                                                   // M: Apmokėta
+            '',                                                   // N: Gautas mokėjimas
+            '',                                                   // O: Likutis
         ];
-    }
-
-    public function currentSheetName(): string
-    {
-        $sheet = $this->spSettings->sheet_name
-            ?? config('services.sharepoint.sheet_name', self::DEFAULT_EXCEL_SHEET_NAME);
-
-        return filled($sheet) ? (string) $sheet : self::DEFAULT_EXCEL_SHEET_NAME;
-    }
-
-    public function ensureExportSheet(): bool
-    {
-        try {
-            $resolved = $this->resolveWorkbook();
-
-            if ($resolved === null) {
-                return false;
-            }
-
-            [$siteId, $fileId] = $resolved;
-            $sheetName = $this->currentSheetName();
-            $sessionId = $this->createWorkbookSession($siteId, $fileId);
-
-            if ($sessionId === null) {
-                return false;
-            }
-
-            try {
-                return $this->ensureWorksheetWithHeaders($siteId, $fileId, $sheetName, $sessionId);
-            } finally {
-                $this->closeWorkbookSession($siteId, $fileId, $sessionId);
-            }
-        } catch (Throwable $e) {
-            Log::error('SharePointController: ensureExportSheet '.$e->getMessage());
-
-            return false;
-        }
-    }
-
-    /**
-     * @return array{0: string, 1: string}|null
-     */
-    private function resolveWorkbook(): ?array
-    {
-        if (! $this->accessToken) {
-            Log::error('SharePointController: no access token — check SharePoint settings');
-
-            return null;
-        }
-
-        $siteName = $this->spSettings->site_name ?? null;
-        $filePath = $this->spSettings->file_path ?? null;
-        $fileName = $this->spSettings->file_name ?? null;
-
-        if (! $siteName || ! $filePath || ! $fileName) {
-            Log::error('SharePointController: missing site_name, file_path, or file_name in settings');
-
-            return null;
-        }
-
-        $siteId = $this->getSiteId($siteName);
-        $fileId = $this->getFileId($siteId, $filePath.'/'.$fileName);
-
-        if (! $siteId || ! $fileId) {
-            Log::error('SharePointController: could not resolve SharePoint site or file', [
-                'site_name' => $siteName,
-                'file_path' => $filePath,
-                'file_name' => $fileName,
-            ]);
-
-            return null;
-        }
-
-        return [$siteId, $fileId];
-    }
-
-    private function ensureWorksheetWithHeaders(string $siteId, string $fileId, string $sheetName, string $sessionId): bool
-    {
-        $headers = $this->authHeaders($sessionId);
-        $encodedSheetName = rawurlencode($sheetName);
-
-        $listResponse = $this->client->get(
-            "sites/{$siteId}/drive/items/{$fileId}/workbook/worksheets",
-            [
-                'headers' => $headers,
-                'http_errors' => false,
-            ]
-        );
-
-        if ($listResponse->getStatusCode() !== 200) {
-            Log::error('SharePointController: list worksheets failed', [
-                'status' => $listResponse->getStatusCode(),
-                'body' => (string) $listResponse->getBody(),
-            ]);
-
-            return false;
-        }
-
-        $worksheets = json_decode((string) $listResponse->getBody(), true)['value'] ?? [];
-        $exists = collect($worksheets)->contains(
-            fn (array $sheet): bool => ($sheet['name'] ?? '') === $sheetName
-        );
-
-        if (! $exists) {
-            $addResponse = $this->client->post(
-                "sites/{$siteId}/drive/items/{$fileId}/workbook/worksheets/add",
-                [
-                    'headers' => $headers,
-                    'json' => ['name' => $sheetName],
-                    'http_errors' => false,
-                ]
-            );
-
-            if (! in_array($addResponse->getStatusCode(), [200, 201], true)) {
-                Log::error('SharePointController: add worksheet failed', [
-                    'sheet' => $sheetName,
-                    'status' => $addResponse->getStatusCode(),
-                    'body' => (string) $addResponse->getBody(),
-                ]);
-
-                return false;
-            }
-        }
-
-        $headerRange = 'A1:'.$this->columnLetter(self::EXCEL_COLUMN_COUNT).'1';
-        $headerResponse = $this->client->get(
-            "sites/{$siteId}/drive/items/{$fileId}/workbook/worksheets/{$encodedSheetName}/range(address='{$headerRange}')",
-            [
-                'headers' => $headers,
-                'http_errors' => false,
-            ]
-        );
-
-        $firstCell = '';
-        if ($headerResponse->getStatusCode() === 200) {
-            $headerData = json_decode((string) $headerResponse->getBody(), true);
-            $firstCell = trim((string) ($headerData['values'][0][0] ?? ''));
-        }
-
-        if ($firstCell === '') {
-            $writeHeaders = $this->client->patch(
-                "sites/{$siteId}/drive/items/{$fileId}/workbook/worksheets/{$encodedSheetName}/range(address='{$headerRange}')",
-                [
-                    'headers' => $headers,
-                    'json' => ['values' => [$this->excelHeaders()]],
-                    'http_errors' => false,
-                ]
-            );
-
-            if ($writeHeaders->getStatusCode() !== 200) {
-                Log::error('SharePointController: write headers failed', [
-                    'sheet' => $sheetName,
-                    'status' => $writeHeaders->getStatusCode(),
-                    'body' => (string) $writeHeaders->getBody(),
-                ]);
-
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private function createWorkbookSession(string $siteId, string $fileId): ?string
@@ -583,18 +390,32 @@ class SharePointController extends Controller
     public function run(int $id): bool
     {
         try {
-            $resolved = $this->resolveWorkbook();
+            if (! $this->accessToken) {
+                Log::error('SharePointController: no access token — check SharePoint settings');
 
-            if ($resolved === null) {
                 return false;
             }
 
-            [$siteId, $fileId] = $resolved;
-            $sheet = $this->currentSheetName();
+            $siteName = $this->spSettings->site_name ?? null;
+            $filePath = $this->spSettings->file_path ?? null;
+            $fileName = $this->spSettings->file_name ?? null;
 
-            if (! $this->ensureExportSheet()) {
-                Log::error('SharePointController: could not ensure export worksheet', [
-                    'sheet' => $sheet,
+            if (! $siteName || ! $filePath || ! $fileName) {
+                Log::error('SharePointController: missing site_name, file_path, or file_name in settings');
+
+                return false;
+            }
+
+            $siteId = $this->getSiteId($siteName);
+            $fileId = $this->getFileId($siteId, $filePath.'/'.$fileName);
+            $sheet = $this->spSettings->sheet_name
+                ?? config('services.sharepoint.sheet_name', self::DEFAULT_EXCEL_SHEET_NAME);
+
+            if (! $siteId || ! $fileId) {
+                Log::error('SharePointController: could not resolve SharePoint site or file', [
+                    'site_name' => $siteName,
+                    'file_path' => $filePath,
+                    'file_name' => $fileName,
                 ]);
 
                 return false;

@@ -37,22 +37,6 @@
                                 <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->repair_vehicle_plates }}</td>
                             </tr>
                             <tr>
-                                <td style="padding:10px 12px;background:#f8fbff;border:1px solid #e6edf5;font-size:13px;color:#607d96;width:42%;">Žalos numeris</td>
-                                <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->claim_number }}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding:10px 12px;background:#f8fbff;border:1px solid #e6edf5;font-size:13px;color:#607d96;width:42%;">Nuomojamas automobilis</td>
-                                <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->rental_vehicle_make }} {{ $claim->rental_vehicle_model }} ({{ $claim->rental_vehicle_plates }})</td>
-                            </tr>
-                            <tr>
-                                <td style="padding:10px 12px;background:#f8fbff;border:1px solid #e6edf5;font-size:13px;color:#607d96;width:42%;">Odometras nuomos pradžioje</td>
-                                <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->odometer_start }}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding:10px 12px;background:#f8fbff;border:1px solid #e6edf5;font-size:13px;color:#607d96;width:42%;">Degalų lygis nuomos pradžioje</td>
-                                <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->fuel_level_start }}/8</td>
-                            </tr>
-                            <tr>
                                 <td style="padding:10px 12px;background:#f8fbff;border:1px solid #e6edf5;font-size:13px;color:#607d96;width:42%;">Data nuo</td>
                                 <td style="padding:10px 12px;border:1px solid #e6edf5;font-size:14px;color:#223a4e;">{{ $claim->rental_start?->format('Y-m-d') ?? '—' }}</td>
                             </tr>
