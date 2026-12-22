@@ -34,7 +34,7 @@
                 </div>
             @endif
 
-            <form wire:submit.prevent="create" class="mt-6">
+            <form wire:submit.prevent="create" class="mt-6" novalidate>
                 {{ $this->form }}
 
                 <button

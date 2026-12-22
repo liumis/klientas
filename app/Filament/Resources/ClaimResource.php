@@ -5,8 +5,10 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ClaimResource\Pages;
 use App\Enums\ClaimStatus;
 use App\Models\Claim;
+use App\Rules\ValidBankCardExpiry;
 use App\Rules\ValidBankCardNumber;
 use App\Services\ClaimSharePointExporter;
+use App\Support\BankCardExpiry;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Grid;
@@ -79,13 +81,19 @@ class ClaimResource extends Resource
                                 ? preg_replace('/\D/', '', $state)
                                 : null),
 
-                        DatePicker::make('bank_card_expires_at')
+                        TextInput::make('bank_card_expires_at')
                             ->label('Banko kortelės galiojimas')
+                            ->placeholder('MM/YY')
                             ->required()
-                            ->minDate(now()->startOfMonth())
-                            ->validationMessages([
-                                'after_or_equal' => 'Banko kortelės galiojimas negali būti pasibaigęs.',
-                            ]),
+                            ->maxLength(5)
+                            ->mask('99/99')
+                            ->rules([new ValidBankCardExpiry()])
+                            ->extraInputAttributes([
+                                'inputmode' => 'numeric',
+                                'autocomplete' => 'cc-exp',
+                            ])
+                            ->formatStateUsing(fn (mixed $state): ?string => BankCardExpiry::normalize($state))
+                            ->dehydrateStateUsing(fn (?string $state): ?string => BankCardExpiry::toStoredDate($state)),
 
                         TextInput::make('address')
                             ->label('Registracijos adresas')
