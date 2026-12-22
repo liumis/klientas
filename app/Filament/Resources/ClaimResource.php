@@ -48,6 +48,51 @@ class ClaimResource extends Resource
                             ->required()
                             ->columnSpanFull(),
 
+                        TextInput::make('claim_number')
+                            ->label('Žalos numeris')
+                            ->required()
+                            ->columnSpanFull(),
+
+                        TextInput::make('rental_vehicle_make')
+                            ->label('Nuomojamo automobilio markė')
+                            ->required(),
+
+                        TextInput::make('rental_vehicle_model')
+                            ->label('Nuomojamo automobilio modelis')
+                            ->required(),
+
+                        TextInput::make('rental_vehicle_plates')
+                            ->label('Nuomojamo automobilio valstybinis numeris')
+                            ->required()
+                            ->columnSpanFull(),
+
+                        TextInput::make('odometer_start')
+                            ->label('Odometro rodmenys/kilometražas nuomos pradžioje')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->required()
+                            ->extraInputAttributes([
+                                'inputmode' => 'numeric',
+                            ]),
+
+                        TextInput::make('fuel_level_start')
+                            ->label('Degalų lygis bake nuomos pradžioje')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(8)
+                            ->suffix('/8')
+                            ->required()
+                            ->extraInputAttributes([
+                                'inputmode' => 'numeric',
+                            ])
+                            ->validationMessages([
+                                'min_value' => 'Degalų lygis turi būti skaičius nuo 0 iki 8.',
+                                'max_value' => 'Degalų lygis turi būti skaičius nuo 0 iki 8.',
+                                'integer' => 'Degalų lygis turi būti skaičius nuo 0 iki 8.',
+                            ]),
+
                         TextInput::make('personal_code')->label('Asmens kodas')->required(),
                         DatePicker::make('birth_date')->label('Gimimo data')->required(),
 
@@ -150,6 +195,12 @@ class ClaimResource extends Resource
                     ->searchable(),
                 TextColumn::make('repair_vehicle_plates')
                     ->label('Valst. numeriai')
+                    ->searchable(),
+                TextColumn::make('claim_number')
+                    ->label('Žalos nr.')
+                    ->searchable(),
+                TextColumn::make('rental_vehicle_plates')
+                    ->label('Nuomos valst. nr.')
                     ->searchable(),
                 TextColumn::make('rental_start')
                     ->label('Nuoma nuo')
